@@ -1,0 +1,2092 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador Didático de Buraco Negro — Lançamento de Sonda & Relatividade Geral</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #04060d;
+            color: #e2e8f0;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(71, 85, 105, 0.6);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(100, 116, 139, 0.9);
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            background: rgba(51, 65, 85, 0.8);
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #f59e0b;
+            border: 2px solid #fef3c7;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.6);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type="range"].cyan-slider::-webkit-slider-thumb {
+            background: #06b6d4;
+            border: 2px solid #cffafe;
+            box-shadow: 0 0 10px rgba(6, 182, 212, 0.6);
+        }
+        input[type="range"].emerald-slider::-webkit-slider-thumb {
+            background: #10b981;
+            border: 2px solid #d1fae5;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
+        }
+
+        .math-formula {
+            font-family: 'Times New Roman', Georgia, serif;
+            font-style: italic;
+            letter-spacing: 0.02em;
+        }
+        .math-frac {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            vertical-align: middle;
+            margin: 0 3px;
+            font-size: 0.9em;
+            line-height: 1.1;
+        }
+        .math-frac > span:first-child {
+            border-bottom: 1px solid currentColor;
+            padding: 0 3px 1px;
+        }
+        .math-frac > span:last-child {
+            padding: 1px 3px 0;
+        }
+
+        #sidePanel {
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        #sidePanel.collapsed {
+            transform: translateX(100%);
+        }
+    </style>
+</head>
+<body class="h-screen w-screen relative font-sans">
+
+    <!-- CANVAS PRINCIPAL DA SIMULAÇÃO -->
+    <canvas id="simCanvas" class="block w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+
+    <!-- BARRA SUPERIOR FLUTUANTE -->
+    <header class="fixed top-3 left-3 right-3 md:right-auto z-20 flex flex-wrap items-center gap-2 pointer-events-none">
+        <!-- Título -->
+        <div class="pointer-events-auto flex items-center gap-2.5 bg-slate-950/80 backdrop-blur-md border border-slate-800/80 px-3.5 py-2 rounded-xl shadow-lg">
+            <div class="w-3 h-3 rounded-full bg-amber-500 shadow-[0_0_10px_#f59e0b] animate-pulse"></div>
+            <div>
+                <h1 class="text-sm font-semibold tracking-tight text-slate-100 leading-none">Observatório Relativístico</h1>
+                <p class="text-[11px] text-slate-400 mt-0.5">Buraco Negro &amp; Lançador de Sonda</p>
+            </div>
+        </div>
+
+        <!-- Alternar Vista 3D / Superior 2D -->
+        <div class="pointer-events-auto flex items-center gap-1 bg-slate-950/80 backdrop-blur-md border border-slate-800/80 p-1 rounded-xl shadow-lg">
+            <button onclick="setCameraView('3d')" id="btnView3D" class="px-2.5 py-1.5 text-xs font-medium rounded-lg transition bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                Vista 3D
+            </button>
+            <button onclick="setCameraView('2d')" id="btnView2D" class="px-2.5 py-1.5 text-xs font-medium rounded-lg transition text-slate-300 hover:bg-slate-800 hover:text-white" title="Vista Superior (0°) ideal para mirar e ver órbitas">
+                Vista Superior (2D)
+            </button>
+        </div>
+
+        <!-- Botões de Ação Rápida -->
+        <div class="pointer-events-auto flex items-center gap-1.5">
+            <button id="btnPause" onclick="togglePause()" class="flex items-center gap-1.5 bg-slate-950/80 hover:bg-slate-800/90 backdrop-blur-md border border-slate-800/80 px-3 py-2 rounded-xl text-xs font-medium text-slate-200 transition shadow-lg">
+                <span id="pauseIcon">⏸</span>
+                <span id="pauseText" class="hidden sm:inline">Pausar</span>
+            </button>
+            <button id="btnTogglePanel" onclick="togglePanel()" class="flex items-center gap-1.5 bg-slate-950/80 hover:bg-slate-800/90 backdrop-blur-md border border-slate-800/80 px-3 py-2 rounded-xl text-xs font-medium text-cyan-300 transition shadow-lg">
+                <span>☰</span>
+                <span class="hidden sm:inline">Painel</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- HUD INFERIOR ESQUERDO -->
+    <div class="fixed bottom-3 left-3 z-20 flex flex-col gap-2 pointer-events-none max-w-xs sm:max-w-sm">
+        <!-- Status do Raio de Luz (visível apenas no modo Fótons) -->
+        <div id="photonStatusHud" class="hidden pointer-events-auto bg-slate-950/85 backdrop-blur-md border border-cyan-500/40 px-3.5 py-2.5 rounded-xl shadow-lg">
+            <div class="flex items-center justify-between gap-4">
+                <span class="text-[11px] uppercase tracking-wider font-semibold text-cyan-400">Modo Raios de Luz</span>
+                <button onclick="clearExtraPhotons()" class="text-[11px] text-slate-400 hover:text-white underline">Limpar fótons</button>
+            </div>
+            <p id="photonRegimeText" class="text-xs text-slate-200 mt-1 font-medium"></p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Clique no espaço para disparar fótons extras.</p>
+        </div>
+
+        <!-- Barra de Escala e Dicas -->
+        <div class="bg-slate-950/75 backdrop-blur-md border border-slate-800/80 px-3 py-2 rounded-xl text-[11px] text-slate-300 shadow-lg flex flex-col gap-1">
+            <div class="flex items-center gap-2">
+                <div class="h-1.5 border-b-2 border-l-2 border-r-2 border-amber-400/80" id="scaleBarVisual" style="width: 60px;"></div>
+                <span id="scaleBarLabel" class="font-mono text-amber-300 font-medium">2 R_s = 2,54 × 10⁷ km</span>
+            </div>
+            <div class="text-slate-400 text-[10px] leading-tight">
+                Arraste a <span class="text-emerald-400 font-medium">Sonda Verde</span> para mover • Arraste a <span class="text-cyan-300 font-medium">Ponta da Seta</span> para mirar • Arraste o fundo para inclinar 3D
+            </div>
+        </div>
+    </div>
+
+    <!-- PAINEL LATERAL RECOLHÍVEL -->
+    <aside id="sidePanel" class="fixed top-0 right-0 h-full w-full sm:w-[410px] z-30 bg-slate-950/90 backdrop-blur-xl border-l border-slate-800/90 shadow-2xl flex flex-col">
+        <!-- Cabeçalho do Painel + 4 Abas -->
+        <div class="p-3 border-b border-slate-800/80 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Controles &amp; Astrofísica</span>
+                <button onclick="togglePanel()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition text-sm" title="Recolher Painel">✕</button>
+            </div>
+            <div class="grid grid-cols-4 gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
+                <button onclick="switchTab('probe')" id="tab-probe" class="tab-btn py-1.5 text-xs font-medium rounded-lg transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                    Sonda
+                </button>
+                <button onclick="switchTab('params')" id="tab-params" class="tab-btn py-1.5 text-xs font-medium rounded-lg transition text-slate-400 hover:text-slate-200">
+                    Parâmetros
+                </button>
+                <button onclick="switchTab('equations')" id="tab-equations" class="tab-btn py-1.5 text-xs font-medium rounded-lg transition text-slate-400 hover:text-slate-200">
+                    Equações
+                </button>
+                <button onclick="switchTab('concepts')" id="tab-concepts" class="tab-btn py-1.5 text-xs font-medium rounded-lg transition text-slate-400 hover:text-slate-200">
+                    Conceitos
+                </button>
+            </div>
+        </div>
+
+        <!-- CONTEÚDO DAS ABAS -->
+        <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+            <!-- ================= ABA 1: SONDA (LANÇAMENTO & TELEMETRIA) ================= -->
+            <div id="content-probe" class="space-y-4">
+
+                <!-- Badge de Estado + Botões Principais -->
+                <div class="bg-slate-900/80 border border-emerald-500/30 rounded-xl p-3 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Estado da Sonda</span>
+                        <span id="probeStatusBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                            Pronta para Lançamento
+                        </span>
+                    </div>
+
+                    <!-- Botões de Ação -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btnLaunchProbe" onclick="launchProbe()" class="col-span-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-bold text-xs shadow-lg shadow-emerald-500/20 transition transform active:scale-95 flex items-center justify-center gap-2">
+                            <span>🚀</span> <span id="btnLaunchText">Lançar Sonda</span>
+                        </button>
+                        <button onclick="resetProbe()" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition">
+                            ↺ Resetar Sonda
+                        </button>
+                        <button onclick="clearProbeTrail()" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition">
+                            ✕ Limpar Rastro
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Presets Rápidos de Lançamento -->
+                <div class="space-y-1.5">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Presets de Órbita / Trajetória</span>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                        <button onclick="applyLaunchPreset('freefall')" class="px-2 py-1.5 text-[11px] font-medium rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-rose-500/50 text-slate-200 transition">
+                            Queda Livre
+                        </button>
+                        <button onclick="applyLaunchPreset('circular')" class="px-2 py-1.5 text-[11px] font-medium rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/50 text-slate-200 transition">
+                            Órbita Circular
+                        </button>
+                        <button onclick="applyLaunchPreset('rosette')" class="px-2 py-1.5 text-[11px] font-medium rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-amber-500/50 text-slate-200 transition">
+                            Precessão (Roseta)
+                        </button>
+                        <button onclick="applyLaunchPreset('slingshot')" class="px-2 py-1.5 text-[11px] font-medium rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-cyan-500/50 text-slate-200 transition">
+                            Estilingue
+                        </button>
+                        <button onclick="applyLaunchPreset('escape')" class="col-span-2 sm:col-span-2 px-2 py-1.5 text-[11px] font-medium rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-purple-500/50 text-slate-200 transition">
+                            Velocidade de Escape
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Controles de Mira e Lançamento -->
+                <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 space-y-3.5">
+                    <!-- Posição Inicial r0 -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between items-center">
+                            <label for="sliderProbeR0" class="text-xs font-medium text-emerald-300">Posição Inicial (r₀)</label>
+                            <span id="valProbeR0" class="font-mono text-xs text-emerald-300 font-semibold">5.50 R_s</span>
+                        </div>
+                        <input type="range" id="sliderProbeR0" class="emerald-slider" min="1.20" max="12.00" step="0.05" value="5.50">
+                    </div>
+
+                    <!-- Velocidade Inicial v0 com marcadores v_circ e v_esc -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between items-center">
+                            <label for="sliderProbeV0" class="text-xs font-medium text-cyan-300">Velocidade de Lançamento (v₀)</label>
+                            <span id="valProbeV0" class="font-mono text-xs text-cyan-300 font-semibold">0.36 c</span>
+                        </div>
+                        <div class="relative pt-1 pb-2">
+                            <input type="range" id="sliderProbeV0" class="cyan-slider" min="0.00" max="0.95" step="0.005" value="0.36">
+                            <!-- Marcadores Dinâmicos v_circ e v_esc -->
+                            <div id="markerVcirc" class="absolute top-0 w-0.5 h-3.5 bg-emerald-400 pointer-events-none" style="left: 35%;" title="Velocidade Circular"></div>
+                            <div id="markerVesc" class="absolute top-0 w-0.5 h-3.5 bg-purple-400 pointer-events-none" style="left: 45%;" title="Velocidade de Escape"></div>
+                        </div>
+                        <div class="flex justify-between text-[10px] font-mono">
+                            <span class="text-emerald-400">v_circ: <strong id="lblVcirc">0.333c</strong></span>
+                            <span class="text-purple-400">v_esc: <strong id="lblVesc">0.426c</strong></span>
+                        </div>
+                    </div>
+
+                    <!-- Ângulo de Lançamento theta -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between items-center">
+                            <label for="sliderProbeAngle" class="text-xs font-medium text-amber-300">Direção / Ângulo (θ)</label>
+                            <span id="valProbeAngle" class="font-mono text-xs text-amber-300 font-semibold">90° (Tangencial)</span>
+                        </div>
+                        <input type="range" id="sliderProbeAngle" min="0" max="360" step="1" value="90">
+                        <div class="flex justify-between text-[9px] text-slate-500">
+                            <span>0° Fora</span>
+                            <span>90° Prógrado</span>
+                            <span>180° Centro</span>
+                            <span>270° Retrógrado</span>
+                        </div>
+                    </div>
+
+                    <!-- Velocidade da Simulação -->
+                    <div class="space-y-1.5 pt-2 border-t border-slate-800/80">
+                        <div class="flex justify-between items-center">
+                            <label for="sliderSimSpeed" class="text-xs font-medium text-slate-300">Velocidade da Simulação</label>
+                            <span id="valSimSpeed" class="font-mono text-xs text-slate-200 font-semibold">1.0×</span>
+                        </div>
+                        <input type="range" id="sliderSimSpeed" min="0.2" max="4.0" step="0.1" value="1.0">
+                    </div>
+
+                    <!-- Referencial Temporal -->
+                    <div class="space-y-1.5 pt-2 border-t border-slate-800/80">
+                        <span class="text-xs font-medium text-slate-300 block">Referencial Temporal</span>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button onclick="setTimeFrame('proper')" id="btnFrameProper" class="py-1.5 px-2 text-[11px] font-medium rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition">
+                                Tempo Próprio (τ)
+                            </button>
+                            <button onclick="setTimeFrame('distant')" id="btnFrameDistant" class="py-1.5 px-2 text-[11px] font-medium rounded-lg bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200 transition">
+                                Obs. Distante (t)
+                            </button>
+                        </div>
+                        <p id="frameDescText" class="text-[10px] text-slate-400 leading-tight">
+                            Na visão da sonda (τ), ela acelera e atravessa o Horizonte de Eventos.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Telemetria ao Vivo -->
+                <div class="bg-slate-900/70 border border-slate-800/80 rounded-xl p-3 space-y-2">
+                    <h3 class="text-[11px] font-semibold uppercase tracking-wider text-cyan-400">Telemetria ao Vivo</h3>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="bg-slate-950/70 p-2 rounded-lg border border-slate-800/60">
+                            <div class="text-[10px] text-slate-400">Distância (r)</div>
+                            <div id="telR" class="font-mono text-emerald-300 font-semibold">5.50 R_s</div>
+                            <div id="telRkm" class="font-mono text-[9px] text-slate-500">6,98 × 10⁷ km</div>
+                        </div>
+                        <div class="bg-slate-950/70 p-2 rounded-lg border border-slate-800/60">
+                            <div class="text-[10px] text-slate-400">Velocidade Local (v)</div>
+                            <div id="telV" class="font-mono text-cyan-300 font-semibold">0.360 c</div>
+                            <div class="font-mono text-[9px] text-slate-500">relativa ao espaço</div>
+                        </div>
+                        <div class="bg-slate-950/70 p-2 rounded-lg border border-slate-800/60">
+                            <div class="text-[10px] text-slate-400">Dilatação (dt/dτ)</div>
+                            <div id="telDilation" class="font-mono text-amber-300 font-semibold">1.18×</div>
+                        </div>
+                        <div class="bg-slate-950/70 p-2 rounded-lg border border-slate-800/60">
+                            <div class="text-[10px] text-slate-400">Redshift Grav. (z)</div>
+                            <div id="telRedshift" class="font-mono text-rose-300 font-semibold">0.105</div>
+                        </div>
+                        <div class="bg-slate-950/70 p-2 rounded-lg border border-slate-800/60">
+                            <div class="text-[10px] text-slate-400">Força de Maré</div>
+                            <div id="telTidal" class="font-mono text-orange-300 font-semibold">Baixa</div>
+                        </div>
+                        <div class="bg-slate-950/70 p-2 rounded-lg border border-slate-800/60">
+                            <div class="text-[10px] text-slate-400">Tempos (τ / t)</div>
+                            <div id="telTimes" class="font-mono text-slate-200 text-[11px]">0.0 / 0.0 s</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mini-Gráfico: Potencial Efetivo Relativístico V_eff(r) -->
+                <div class="bg-slate-900/70 border border-slate-800/80 rounded-xl p-3 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-[11px] font-semibold uppercase tracking-wider text-amber-300">Potencial Efetivo V_eff(r)</h3>
+                        <span class="text-[10px] font-mono text-slate-400">Energia vs Poço</span>
+                    </div>
+                    <canvas id="veffCanvas" width="340" height="125" class="w-full h-[125px] bg-slate-950/90 rounded-lg border border-slate-800/80"></canvas>
+                    <p class="text-[10px] text-slate-400 leading-tight">
+                        Linha <span class="text-cyan-300">ciano</span>: potencial V_eff(r). Linha <span class="text-amber-300">âmbar</span>: energia da sonda. Ponto <span class="text-emerald-400">verde</span>: posição atual.
+                    </p>
+                </div>
+            </div>
+
+            <!-- ================= ABA 2: PARÂMETROS ================= -->
+            <div id="content-params" class="hidden space-y-4">
+
+                <!-- Presets de Buraco Negro -->
+                <div class="space-y-1.5">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-400/90">Presets Astrofísicos</span>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button onclick="applyPreset('stellar')" id="preset-stellar" class="preset-btn px-2.5 py-1.5 text-xs font-medium rounded-lg transition bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800">
+                            Estelar (10 M☉)
+                        </button>
+                        <button onclick="applyPreset('sgrA')" id="preset-sgrA" class="preset-btn px-2.5 py-1.5 text-xs font-medium rounded-lg transition bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                            Sagitário A*
+                        </button>
+                        <button onclick="applyPreset('m87')" id="preset-m87" class="preset-btn px-2.5 py-1.5 text-xs font-medium rounded-lg transition bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800">
+                            M87* (6,5×10⁹ M☉)
+                        </button>
+                        <button onclick="applyPreset('ton618')" id="preset-ton618" class="preset-btn px-2.5 py-1.5 text-xs font-medium rounded-lg transition bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800">
+                            TON 618 (6,6×10¹⁰)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Parâmetros Físicos -->
+                <div class="space-y-3">
+                    <!-- Massa -->
+                    <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 space-y-2">
+                        <div class="flex justify-between items-center">
+                            <label for="sliderMass" class="text-xs font-medium text-slate-200">Massa (M)</label>
+                            <span id="valMass" class="font-mono text-xs text-amber-300 font-semibold">4,30 × 10⁶ M☉</span>
+                        </div>
+                        <input type="range" id="sliderMass" min="0" max="10.82" step="0.01" value="6.633">
+                        <div class="flex justify-between text-[10px] text-slate-500 font-mono">
+                            <span>1 M☉</span>
+                            <span>10⁴ M☉</span>
+                            <span>10⁷ M☉</span>
+                            <span>6.6×10¹⁰</span>
+                        </div>
+                    </div>
+
+                    <!-- Spin -->
+                    <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 space-y-2">
+                        <div class="flex justify-between items-center">
+                            <label for="sliderSpin" class="text-xs font-medium text-slate-200">Spin Adimensional (a*)</label>
+                            <span id="valSpin" class="font-mono text-xs text-amber-300 font-semibold">0.500</span>
+                        </div>
+                        <input type="range" id="sliderSpin" min="0" max="0.998" step="0.002" value="0.50">
+                        <p class="text-[10px] text-slate-400 leading-tight">
+                            Controla o arrasto de rotação do disco e aproxima a órbita ISCO do horizonte.
+                        </p>
+                    </div>
+
+                    <!-- Inclinação da Câmera -->
+                    <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 space-y-2">
+                        <div class="flex justify-between items-center">
+                            <label for="sliderInclination" class="text-xs font-medium text-slate-200">Inclinação da Câmera (i)</label>
+                            <span id="valInclination" class="font-mono text-xs text-amber-300 font-semibold">78°</span>
+                        </div>
+                        <input type="range" id="sliderInclination" min="0" max="85" step="1" value="78">
+                        <div class="flex justify-between text-[10px] text-slate-500">
+                            <span>0° (Topo 2D)</span>
+                            <span>45°</span>
+                            <span>85° (Borda 3D)</span>
+                        </div>
+                    </div>
+
+                    <!-- Brilho do Disco -->
+                    <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 space-y-2">
+                        <div class="flex justify-between items-center">
+                            <label for="sliderDiskTemp" class="text-xs font-medium text-slate-200">Brilho do Disco de Acreção</label>
+                            <span id="valDiskTemp" class="font-mono text-xs text-amber-300 font-semibold">100%</span>
+                        </div>
+                        <input type="range" id="sliderDiskTemp" min="20" max="180" step="5" value="100">
+                    </div>
+                </div>
+
+                <!-- Simulador de Raios de Luz (Geodésicas Nulas) -->
+                <div class="bg-slate-900/60 border border-cyan-900/50 rounded-xl p-3 space-y-3">
+                    <label class="flex items-center justify-between cursor-pointer">
+                        <span class="text-xs font-semibold text-cyan-300">Simulador de Raios de Luz (Fótons)</span>
+                        <input type="checkbox" id="chkPhotons" class="w-4 h-4 accent-cyan-500 rounded cursor-pointer">
+                    </label>
+                    <div id="photonControlsGroup" class="space-y-2 pt-1 border-t border-slate-800/80 opacity-50 pointer-events-none transition-opacity">
+                        <div class="flex justify-between items-center">
+                            <label for="sliderImpactB" class="text-xs font-medium text-slate-200">Parâmetro de Impacto (b)</label>
+                            <span id="valImpactB" class="font-mono text-xs text-cyan-300 font-semibold">2.60 R_s</span>
+                        </div>
+                        <input type="range" id="sliderImpactB" class="cyan-slider" min="0.50" max="6.50" step="0.01" value="2.60">
+                        <div class="flex justify-between text-[10px] text-slate-400">
+                            <span>Captura (&lt;2.60)</span>
+                            <span class="text-amber-300">b_crit ≈ 2.598</span>
+                            <span>Deflexão (&gt;2.60)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Camadas Didáticas -->
+                <div class="space-y-2">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Camadas Visuais</h2>
+                    <div class="grid grid-cols-1 gap-2 bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 text-xs">
+                        <label class="flex items-center justify-between cursor-pointer py-0.5">
+                            <span class="text-slate-200">Disco de Acreção Relativístico</span>
+                            <input type="checkbox" id="chkDisk" checked class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer py-0.5">
+                            <span class="text-slate-200">Efeito Doppler (Beaming)</span>
+                            <input type="checkbox" id="chkDoppler" checked class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer py-0.5">
+                            <span class="text-slate-200">Lente Gravitacional Estelar</span>
+                            <input type="checkbox" id="chkStars" checked class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer py-0.5">
+                            <span class="text-slate-200">Anéis Rotulados (R_s, R_ph, ISCO)</span>
+                            <input type="checkbox" id="chkRings" checked class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer py-0.5">
+                            <span class="text-slate-200">Grade de Curvatura Espaço-Tempo</span>
+                            <input type="checkbox" id="chkGrid" class="w-4 h-4 accent-cyan-500 rounded cursor-pointer">
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= ABA 3: EQUAÇÕES EM TEMPO REAL ================= -->
+            <div id="content-equations" class="hidden space-y-3.5">
+
+                <!-- Relógios Comparativos -->
+                <div class="bg-slate-900/80 border border-emerald-500/30 rounded-xl p-3.5 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-semibold text-emerald-300 uppercase tracking-wider">Dilatação Temporal ao Vivo</h3>
+                        <span id="eqProbePosBadge" class="text-[10px] font-mono bg-emerald-500/15 text-emerald-300 px-2 py-0.5 rounded-full">r = 5.50 R_s</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 flex flex-col items-center">
+                            <span class="text-[10px] text-slate-400 font-medium mb-1.5">Obs. Distante (t)</span>
+                            <canvas id="clockFar" width="64" height="64" class="mb-1"></canvas>
+                            <span id="clockFarText" class="font-mono text-xs text-slate-200">0.0 s</span>
+                        </div>
+                        <div class="bg-slate-950/80 border border-emerald-900/60 rounded-xl p-2.5 flex flex-col items-center">
+                            <span class="text-[10px] text-emerald-300 font-medium mb-1.5">Na Sonda (τ)</span>
+                            <canvas id="clockProbe" width="64" height="64" class="mb-1"></canvas>
+                            <span id="clockProbeText" class="font-mono text-xs text-emerald-300">0.0 s</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-800/80">
+                        <span class="math-formula text-slate-300">
+                            <span class="math-frac"><span>dτ</span><span>dt</span></span> = <span class="math-frac"><span>1 − R<sub>s</sub>/r</span><span>E</span></span>
+                        </span>
+                        <span id="eqDilationVal" class="font-mono text-emerald-300 font-semibold">0.848</span>
+                    </div>
+                </div>
+
+                <!-- Lista de Equações -->
+                <div class="space-y-2.5">
+                    <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3">
+                        <div class="flex justify-between items-start gap-2">
+                            <span class="text-xs font-medium text-slate-200">1. Raio de Schwarzschild</span>
+                            <span class="math-formula text-xs text-amber-200 whitespace-nowrap">
+                                R<sub>s</sub> = <span class="math-frac"><span>2GM</span><span>c²</span></span>
+                            </span>
+                        </div>
+                        <div id="eqRsVal" class="font-mono text-sm text-amber-300 font-semibold mt-1">1,27 × 10⁷ km</div>
+                        <div id="eqRsAlt" class="font-mono text-[10px] text-slate-400">0.0849 UA</div>
+                    </div>
+
+                    <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3">
+                        <div class="flex justify-between items-start gap-2">
+                            <span class="text-xs font-medium text-slate-200">2. Esfera de Fótons &amp; Sombra</span>
+                            <span class="math-formula text-xs text-cyan-200 whitespace-nowrap">R<sub>ph</sub> = 1.5 R<sub>s</sub> • b<sub>crit</sub> ≈ 2.6 R<sub>s</sub></span>
+                        </div>
+                        <div id="eqRphVal" class="font-mono text-xs text-cyan-300 font-semibold mt-1">R_ph = 1,90 × 10⁷ km</div>
+                        <div id="eqBcritVal" class="font-mono text-xs text-purple-300 font-semibold">b_crit = 3,30 × 10⁷ km</div>
+                    </div>
+
+                    <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3">
+                        <div class="flex justify-between items-start gap-2">
+                            <span class="text-xs font-medium text-slate-200">3. Raio ISCO (função do spin a*)</span>
+                            <span class="math-formula text-xs text-orange-200 whitespace-nowrap">R<sub>ISCO</sub>(a*)</span>
+                        </div>
+                        <div id="eqIscoVal" class="font-mono text-sm text-orange-300 font-semibold mt-1">2.12 R_s</div>
+                        <div id="eqIscoKm" class="font-mono text-[10px] text-slate-400">2,69 × 10⁷ km</div>
+                    </div>
+
+                    <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3">
+                        <div class="flex justify-between items-start gap-2">
+                            <span class="text-xs font-medium text-slate-200">4. Velocidades Locais (na Sonda)</span>
+                            <span class="math-formula text-xs text-emerald-200 whitespace-nowrap">v<sub>circ</sub> • v<sub>esc</sub></span>
+                        </div>
+                        <div id="eqVelLocalVal" class="font-mono text-xs text-emerald-300 font-semibold mt-1">v_circ = 0.333 c • v_esc = 0.426 c</div>
+                    </div>
+
+                    <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3">
+                        <div class="flex justify-between items-start gap-2">
+                            <span class="text-xs font-medium text-slate-200">5. Redshift Gravitacional (Sonda)</span>
+                            <span class="math-formula text-xs text-rose-200 whitespace-nowrap">
+                                z = (1 − R<sub>s</sub>/r)<sup>−½</sup> − 1
+                            </span>
+                        </div>
+                        <div id="eqRedshiftVal" class="font-mono text-sm text-rose-300 font-semibold mt-1">z = 0.1050</div>
+                    </div>
+
+                    <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3">
+                        <div class="flex justify-between items-start gap-2">
+                            <span class="text-xs font-medium text-slate-200">6. Temperatura de Hawking</span>
+                            <span class="math-formula text-xs text-sky-200 whitespace-nowrap">
+                                T<sub>H</sub> = <span class="math-frac"><span>ℏc³</span><span>8πGMk<sub>B</sub></span></span>
+                            </span>
+                        </div>
+                        <div id="eqHawkingVal" class="font-mono text-sm text-sky-300 font-semibold mt-1">1,43 × 10⁻¹⁴ K</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= ABA 4: CONCEITOS (GLOSSÁRIO) ================= -->
+            <div id="content-concepts" class="hidden space-y-2.5 text-xs text-slate-300 leading-relaxed">
+                <p class="text-slate-400 text-[11px] mb-2">Clique nos tópicos abaixo para explorar a física relativística:</p>
+
+                <details open class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 group">
+                    <summary class="font-semibold text-amber-300 cursor-pointer list-none flex justify-between items-center">
+                        <span>Horizonte de Eventos &amp; Esfera de Fótons</span>
+                        <span class="text-slate-500 group-open:rotate-180 transition">▾</span>
+                    </summary>
+                    <p class="mt-2">
+                        O <strong>Horizonte de Eventos (R_s)</strong> é a fronteira de não retorno. Já a <strong>Esfera de Fótons (1.5 R_s)</strong> é a região onde a gravidade é tão intensa que a luz pode orbitar o buraco negro em círculos instáveis.
+                    </p>
+                </details>
+
+                <details class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 group">
+                    <summary class="font-semibold text-cyan-300 cursor-pointer list-none flex justify-between items-center">
+                        <span>Disco de Acreção &amp; Efeito Doppler</span>
+                        <span class="text-slate-500 group-open:rotate-180 transition">▾</span>
+                    </summary>
+                    <p class="mt-2">
+                        O gás orbita a velocidades relativísticas. O lado que gira <strong>em direção a nós</strong> fica mais brilhante e azulado (Doppler Beaming), enquanto o lado que se afasta escurece e avermelha. A luz da parte traseira é curvada por cima e por baixo da sombra.
+                    </p>
+                </details>
+
+                <details class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 group">
+                    <summary class="font-semibold text-emerald-300 cursor-pointer list-none flex justify-between items-center">
+                        <span>Dilatação Temporal: Tempo Próprio (τ) vs Distante (t)</span>
+                        <span class="text-slate-500 group-open:rotate-180 transition">▾</span>
+                    </summary>
+                    <p class="mt-2">
+                        No referencial da <strong>Sonda (τ)</strong>, ela cruza o horizonte normalmente em tempo finito. Porém, para um <strong>Observador Distante (t)</strong>, o tempo na sonda desacelera até parar, fazendo a sonda avermelhar e "congelar" na borda do horizonte!
+                    </p>
+                </details>
+
+                <details class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 group">
+                    <summary class="font-semibold text-purple-300 cursor-pointer list-none flex justify-between items-center">
+                        <span>Precessão Relativística (Órbita em Roseta)</span>
+                        <span class="text-slate-500 group-open:rotate-180 transition">▾</span>
+                    </summary>
+                    <p class="mt-2">
+                        Na gravidade de Newton, órbitas elípticas fecham-se perfeitamente. Na Relatividade Geral, o termo extra <em>−3L²/(2r⁴)</em> faz o periélio avançar a cada volta, desenhando uma bela <strong>roseta</strong>. Teste o preset <em>Precessão (Roseta)</em>!
+                    </p>
+                </details>
+
+                <details class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 group">
+                    <summary class="font-semibold text-orange-300 cursor-pointer list-none flex justify-between items-center">
+                        <span>Potencial Efetivo V_eff(r) &amp; ISCO</span>
+                        <span class="text-slate-500 group-open:rotate-180 transition">▾</span>
+                    </summary>
+                    <p class="mt-2">
+                        O gráfico de <strong>V_eff(r)</strong> mostra o "poço" gravitacional. Diferente de Newton, na Relatividade Geral a barreira centrífuga tem um pico máximo: se a energia da sonda superar esse pico (ou se ela entrar abaixo da <strong>ISCO</strong>), não há órbita estável e ela mergulha no buraco negro.
+                    </p>
+                </details>
+
+                <details class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 group">
+                    <summary class="font-semibold text-rose-300 cursor-pointer list-none flex justify-between items-center">
+                        <span>Espaguetificação (Forças de Maré)</span>
+                        <span class="text-slate-500 group-open:rotate-180 transition">▾</span>
+                    </summary>
+                    <p class="mt-2">
+                        Perto do buraco negro, a gravidade puxa muito mais forte a extremidade da sonda mais próxima do centro do que a mais distante, esticando-a radialmente como um espaguete.
+                    </p>
+                </details>
+            </div>
+
+        </div>
+    </aside>
+
+    <!-- JAVASCRIPT DA SIMULAÇÃO -->
+    <script>
+        // =========================================================================
+        // 1. CONSTANTES FÍSICAS E ESTADO GLOBAL
+        // =========================================================================
+        const PHYS = {
+            G: 6.67430e-11,
+            c: 299792458,
+            M_sun: 1.98847e30,
+            hbar: 1.0545718e-34,
+            kB: 1.380649e-23,
+            AU: 1.495978707e11
+        };
+
+        const state = {
+            logMass: Math.log10(4.3e6), // Sagitário A*
+            spin: 0.50,
+            inclination: 78,
+            saved3DInclination: 78,
+            diskTemp: 100,
+            impactB: 2.60,
+            simSpeed: 1.0,
+
+            // Camadas visuais
+            showDisk: true,
+            showStars: true,
+            showDoppler: true,
+            showRings: true,
+            showGrid: false,
+            showPhotons: false,
+
+            paused: false,
+            lastFrameTime: performance.now(),
+
+            // Estado da Sonda Relativística (em unidades onde R_s = 1, c = 1)
+            probe: {
+                status: 'ready', // 'ready', 'flying', 'captured', 'frozen', 'escaped'
+                timeFrame: 'proper', // 'proper' (τ) ou 'distant' (t)
+
+                // Configuração inicial
+                r0: 5.50,
+                phi0: -0.35,
+                v0: 0.36,       // fração de c
+                launchAngleDeg: 90, // 0° = radial fora, 90° = tangencial prógrado, 180° = centro, 270° = retrógrado
+
+                // Estado dinâmico atual
+                r: 5.50,
+                phi: -0.35,
+                ur: 0,          // dr/dτ
+                E: 1,           // Energia específica conservada
+                L: 0,           // Momento angular específico conservado
+                vLocal: 0.36,   // Velocidade local instantânea (fração de c)
+                tau: 0,         // Tempo próprio acumulado
+                tCoord: 0,      // Tempo do observador distante acumulado
+                orbitCount: 0,
+                startPhi: -0.35,
+
+                trail: [],      // [{r, phi, v, z}]
+                previewPoints: [] // [{r, phi}]
+            },
+
+            calc: {
+                massSolar: 4.3e6,
+                Rs_m: 0,
+                Rs_km: 0,
+                Rph_ratio: 1.5,
+                bcrit_ratio: (3 * Math.sqrt(3)) / 2,
+                isco_ratio: 2.12,
+                hawkingT: 0
+            }
+        };
+
+        // Canvas Refs
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+        const clockFarCtx = document.getElementById('clockFar').getContext('2d');
+        const clockProbeCtx = document.getElementById('clockProbe').getContext('2d');
+        const veffCanvas = document.getElementById('veffCanvas');
+        const veffCtx = veffCanvas.getContext('2d');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let cx = width / 2;
+        let cy = height / 2;
+        let pxPerRs = 36;
+
+        // =========================================================================
+        // 2. MOTOR FÍSICO: EQUAÇÕES DA RELATIVIDADE GERAL
+        // =========================================================================
+        function computeIscoRatio(a) {
+            const a2 = a * a;
+            const cbrt1 = Math.cbrt(1 - a2);
+            const z1 = 1 + cbrt1 * (Math.cbrt(1 + a) + Math.cbrt(1 - a));
+            const z2 = Math.sqrt(3 * a2 + z1 * z1);
+            const r_isco_rg = 3 + z2 - Math.sqrt((3 - z1) * (3 + z1 + 2 * z2));
+            return r_isco_rg / 2.0;
+        }
+
+        function getLocalVcirc(r) {
+            if (r <= 1.501) return null; // Não há órbita circular dentro da esfera de fótons
+            return Math.sqrt(1 / (2 * (r - 1)));
+        }
+
+        function getLocalVesc(r) {
+            if (r <= 1.001) return 1.0;
+            return Math.min(0.999, Math.sqrt(1 / r));
+        }
+
+        function formatSci(val, decimals = 2) {
+            if (val === 0) return '0';
+            const abs = Math.abs(val);
+            if (abs >= 0.01 && abs < 10000) {
+                return val.toLocaleString('pt-BR', { maximumFractionDigits: decimals, minimumFractionDigits: decimals });
+            }
+            const exp = Math.floor(Math.log10(abs));
+            const mantissa = val / Math.pow(10, exp);
+            const supMap = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
+            const expStr = String(exp).split('').map(ch => supMap[ch] || ch).join('');
+            return `${mantissa.toFixed(decimals).replace('.', ',')} × 10${expStr}`;
+        }
+
+        function formatDistance(km) {
+            if (km < 1e6) return `${formatSci(km, 1)} km`;
+            const au = km * 1000 / PHYS.AU;
+            if (au >= 0.5) return `${formatSci(km, 2)} km (${formatSci(au, 2)} UA)`;
+            return `${formatSci(km, 2)} km`;
+        }
+
+        /**
+         * Inicializa E, L e u_r a partir das condições iniciais (r0, v0, launchAngleDeg)
+         * no referencial ortonormal local de Schwarzschild.
+         */
+        function computeProbeInitialConstants() {
+            const p = state.probe;
+            const r0 = Math.max(1.05, p.r0);
+            const v0 = Math.min(0.95, Math.max(0, p.v0));
+            const alpha = (p.launchAngleDeg * Math.PI) / 180;
+            const f0 = 1 - 1 / r0;
+            const gamma = 1 / Math.sqrt(1 - v0 * v0);
+
+            p.E = gamma * Math.sqrt(f0);
+            p.L = gamma * r0 * v0 * Math.sin(alpha);
+            p.ur = gamma * v0 * Math.cos(alpha) * Math.sqrt(f0);
+            p.r = r0;
+            p.phi = p.phi0;
+            p.vLocal = v0;
+            p.startPhi = p.phi0;
+            p.orbitCount = 0;
+        }
+
+        /**
+         * Um passo de Runge-Kutta de 4ª Ordem (RK4) para geodésica tipo-tempo em Schwarzschild.
+         * d²r/dτ² = -1/(2r²) + L²/r³ - 3L²/(2r⁴)
+         * dφ/dτ = L/r²
+         */
+        function rk4TimelikeStep(r, ur, phi, L, dtau) {
+            const L2 = L * L;
+            const acc = (rad) => {
+                const r2 = rad * rad;
+                const r3 = r2 * rad;
+                const r4 = r3 * rad;
+                return -0.5 / r2 + L2 / r3 - (1.5 * L2) / r4;
+            };
+
+            const k1_r = ur;
+            const k1_ur = acc(r);
+            const k1_phi = L / (r * r);
+
+            const r2 = Math.max(0.1, r + 0.5 * dtau * k1_r);
+            const k2_r = ur + 0.5 * dtau * k1_ur;
+            const k2_ur = acc(r2);
+            const k2_phi = L / (r2 * r2);
+
+            const r3 = Math.max(0.1, r + 0.5 * dtau * k2_r);
+            const k3_r = ur + 0.5 * dtau * k2_ur;
+            const k3_ur = acc(r3);
+            const k3_phi = L / (r3 * r3);
+
+            const r4 = Math.max(0.1, r + dtau * k3_r);
+            const k4_r = ur + dtau * k3_ur;
+            const k4_ur = acc(r4);
+            const k4_phi = L / (r4 * r4);
+
+            return {
+                r: r + (dtau / 6) * (k1_r + 2 * k2_r + 2 * k3_r + k4_r),
+                ur: ur + (dtau / 6) * (k1_ur + 2 * k2_ur + 2 * k3_ur + k4_ur),
+                phi: phi + (dtau / 6) * (k1_phi + 2 * k2_phi + 2 * k3_phi + k4_phi)
+            };
+        }
+
+        /**
+         * Calcula a trajetória preditiva pontilhada antes do lançamento.
+         */
+        function computeProbePreview() {
+            const p = state.probe;
+            if (p.status !== 'ready') return;
+
+            computeProbeInitialConstants();
+            let r = p.r, ur = p.ur, phi = p.phi;
+            const L = p.L;
+            const pts = [{ r, phi }];
+            let outcome = 'orbit';
+
+            for (let i = 0; i < 420; i++) {
+                if (r <= 1.02) {
+                    outcome = 'capture';
+                    break;
+                }
+                if (r > 22) {
+                    outcome = 'escape';
+                    break;
+                }
+                const dtau = Math.max(0.03, Math.min(0.22, r * 0.035));
+                const next = rk4TimelikeStep(r, ur, phi, L, dtau);
+                r = next.r;
+                ur = next.ur;
+                phi = next.phi;
+                if (i % 2 === 0) pts.push({ r, phi });
+            }
+
+            p.previewPoints = pts;
+            p.previewOutcome = outcome;
+        }
+
+        /**
+         * Avança a física da sonda durante o voo.
+         */
+        function stepProbePhysics(dtReal) {
+            const p = state.probe;
+            if (state.paused) return;
+
+            if (p.status === 'ready') {
+                // Relógios continuam rodando para demonstrar dilatação temporal na posição r0
+                const f = Math.max(0.005, 1 - 1 / p.r);
+                const dtauDt = Math.sqrt(f);
+                p.tCoord += dtReal;
+                p.tau += dtReal * dtauDt;
+                return;
+            }
+
+            if (p.status !== 'flying') return;
+
+            // Escala temporal visual (em unidades de R_s / c)
+            const simDt = dtReal * 3.8 * state.simSpeed;
+            const subSteps = 10;
+            const subDt = simDt / subSteps;
+
+            for (let s = 0; s < subSteps; s++) {
+                if (p.timeFrame === 'proper') {
+                    // Tempo próprio da sonda (τ): cruza o horizonte normalmente
+                    const dtau = subDt;
+                    const next = rk4TimelikeStep(p.r, p.ur, p.phi, p.L, dtau);
+                    p.r = next.r;
+                    p.ur = next.ur;
+                    p.phi = next.phi;
+                    p.tau += dtau * 0.35;
+
+                    if (p.r > 1.002) {
+                        p.tCoord += (dtau * 0.35) * (p.E / (1 - 1 / p.r));
+                    }
+
+                    if (p.r <= 0.25) {
+                        p.r = 0.25;
+                        p.status = 'captured';
+                        break;
+                    }
+                } else {
+                    // Referencial do Observador Distante (t): desacelera e congela no horizonte
+                    const f = Math.max(0, 1 - 1 / p.r);
+                    if (p.r <= 1.012 && p.ur < 0) {
+                        p.r = 1.012;
+                        p.tCoord += subDt * 0.35;
+                        p.status = 'frozen';
+                        break;
+                    }
+                    const dtau = subDt * (f / Math.max(0.1, p.E));
+                    const next = rk4TimelikeStep(p.r, p.ur, p.phi, p.L, dtau);
+                    p.r = next.r;
+                    p.ur = next.ur;
+                    p.phi = next.phi;
+                    p.tCoord += subDt * 0.35;
+                    p.tau += dtau * 0.35;
+                }
+
+                if (p.r > 24 && p.ur > 0) {
+                    p.status = 'escaped';
+                    break;
+                }
+            }
+
+            // Calcula velocidade local instantânea (para r > 1)
+            if (p.r > 1.005) {
+                const f = 1 - 1 / p.r;
+                const gammaLocal = Math.max(1, p.E / Math.sqrt(f));
+                p.vLocal = Math.sqrt(Math.max(0, 1 - 1 / (gammaLocal * gammaLocal)));
+            } else {
+                p.vLocal = 0.999;
+            }
+
+            p.orbitCount = Math.abs(p.phi - p.startPhi) / (Math.PI * 2);
+
+            // Salva ponto no rastro
+            const zGrav = p.r > 1.005 ? (1 / Math.sqrt(1 - 1 / p.r) - 1) : 99;
+            const lastPt = p.trail[p.trail.length - 1];
+            if (!lastPt || Math.hypot(p.r - lastPt.r, p.r * (p.phi - lastPt.phi)) > 0.08) {
+                p.trail.push({ r: p.r, phi: p.phi, v: p.vLocal, z: zGrav });
+                if (p.trail.length > 900) p.trail.shift();
+            }
+        }
+
+        function updatePhysics() {
+            const M_solar = Math.pow(10, state.logMass);
+            const M_kg = M_solar * PHYS.M_sun;
+            const Rs_m = (2 * PHYS.G * M_kg) / (PHYS.c * PHYS.c);
+            const Rs_km = Rs_m / 1000;
+            const isco_ratio = computeIscoRatio(state.spin);
+            const hawkingT = (PHYS.hbar * Math.pow(PHYS.c, 3)) / (8 * Math.PI * PHYS.G * M_kg * PHYS.kB);
+
+            state.calc = {
+                massSolar: M_solar,
+                Rs_m, Rs_km,
+                Rph_ratio: 1.5,
+                bcrit_ratio: (3 * Math.sqrt(3)) / 2,
+                isco_ratio,
+                hawkingT
+            };
+
+            const minDim = Math.min(width, height);
+            const baseScale = minDim * 0.048;
+            pxPerRs = Math.max(16, Math.min(54, baseScale));
+
+            if (state.probe.status === 'ready') {
+                computeProbePreview();
+            }
+            updateUIValues();
+        }
+
+        function updateUIValues() {
+            const c = state.calc;
+            const p = state.probe;
+
+            // Sliders da aba Parâmetros
+            document.getElementById('valMass').textContent = `${formatSci(c.massSolar, 2)} M☉`;
+            document.getElementById('valSpin').textContent = state.spin.toFixed(3);
+            document.getElementById('valInclination').textContent = `${state.inclination}°`;
+            document.getElementById('valDiskTemp').textContent = `${state.diskTemp}%`;
+            document.getElementById('valImpactB').textContent = `${state.impactB.toFixed(2)} R_s`;
+
+            // Sliders da aba Sonda
+            document.getElementById('valProbeR0').textContent = `${p.r0.toFixed(2)} R_s`;
+            document.getElementById('valProbeV0').textContent = `${p.v0.toFixed(3)} c`;
+            document.getElementById('valSimSpeed').textContent = `${state.simSpeed.toFixed(1)}×`;
+
+            let angleLabel = `${p.launchAngleDeg}°`;
+            if (p.launchAngleDeg === 0 || p.launchAngleDeg === 360) angleLabel += ' (Fora)';
+            else if (p.launchAngleDeg === 90) angleLabel += ' (Tangencial)';
+            else if (p.launchAngleDeg === 180) angleLabel += ' (Centro)';
+            else if (p.launchAngleDeg === 270) angleLabel += ' (Retrógrado)';
+            document.getElementById('valProbeAngle').textContent = angleLabel;
+
+            // Marcadores v_circ e v_esc no slider v0
+            const vCirc = getLocalVcirc(p.r0);
+            const vEsc = getLocalVesc(p.r0);
+            document.getElementById('lblVcirc').textContent = vCirc ? `${vCirc.toFixed(3)}c` : 'Instável';
+            document.getElementById('lblVesc').textContent = `${vEsc.toFixed(3)}c`;
+
+            const mCirc = document.getElementById('markerVcirc');
+            if (vCirc && vCirc <= 0.95) {
+                mCirc.style.display = 'block';
+                mCirc.style.left = `${(vCirc / 0.95) * 100}%`;
+            } else {
+                mCirc.style.display = 'none';
+            }
+            const mEsc = document.getElementById('markerVesc');
+            mEsc.style.left = `${Math.min(100, (vEsc / 0.95) * 100)}%`;
+
+            // Aba Equações
+            document.getElementById('eqRsVal').textContent = `${formatSci(c.Rs_km, 2)} km`;
+            const au = c.Rs_m / PHYS.AU;
+            document.getElementById('eqRsAlt').textContent = au >= 0.0001 ? `${formatSci(au, 3)} UA` : `${formatSci(c.Rs_m, 2)} m`;
+            document.getElementById('eqRphVal').textContent = `R_ph = ${formatSci(c.Rs_km * c.Rph_ratio, 2)} km`;
+            document.getElementById('eqBcritVal').textContent = `b_crit = ${formatSci(c.Rs_km * c.bcrit_ratio, 2)} km`;
+            document.getElementById('eqIscoVal').textContent = `${c.isco_ratio.toFixed(2)} R_s`;
+            document.getElementById('eqIscoKm').textContent = `${formatSci(c.Rs_km * c.isco_ratio, 2)} km`;
+            document.getElementById('eqHawkingVal').textContent = `${formatSci(c.hawkingT, 2)} K`;
+
+            // Escala HUD
+            document.getElementById('scaleBarVisual').style.width = `${Math.round(pxPerRs * 2)}px`;
+            document.getElementById('scaleBarLabel').textContent = `2 R_s = ${formatDistance(c.Rs_km * 2)}`;
+
+            // Status Fóton
+            const bDiff = state.impactB - c.bcrit_ratio;
+            const regimeEl = document.getElementById('photonRegimeText');
+            if (bDiff < -0.04) regimeEl.innerHTML = `<span class="text-rose-400">● Captura (b &lt; b_crit):</span> Fóton cai no Horizonte.`;
+            else if (Math.abs(bDiff) <= 0.04) regimeEl.innerHTML = `<span class="text-amber-300">● Órbita Instável (b ≈ b_crit):</span> Orbita a Esfera de Fótons!`;
+            else regimeEl.innerHTML = `<span class="text-cyan-300">● Deflexão (b &gt; b_crit):</span> Luz desviada pela gravidade.`;
+        }
+
+        function updateLiveTelemetry() {
+            const p = state.probe;
+            const c = state.calc;
+            const rSafe = Math.max(1.001, p.r);
+            const f = Math.max(0.0005, 1 - 1 / rSafe);
+            const dtDtau = p.r > 1.001 ? (p.E / f) : 999;
+            const dtauDt = 1 / dtDtau;
+            const zGrav = p.r > 1.001 ? (1 / Math.sqrt(f) - 1) : 999;
+
+            document.getElementById('telR').textContent = `${p.r.toFixed(2)} R_s`;
+            document.getElementById('telRkm').textContent = formatDistance(p.r * c.Rs_km);
+            document.getElementById('telV').textContent = `${p.vLocal.toFixed(3)} c`;
+            document.getElementById('telDilation').textContent = dtDtau > 100 ? '→ ∞' : `${dtDtau.toFixed(2)}×`;
+            document.getElementById('telRedshift').textContent = zGrav > 50 ? '→ ∞' : zGrav.toFixed(3);
+            document.getElementById('telTimes').textContent = `${p.tau.toFixed(1)} / ${p.tCoord.toFixed(1)} s`;
+
+            // Índice de Força de Maré (espaguetificação ∝ 1/r³)
+            const tidal = 1 / Math.pow(Math.max(0.8, p.r), 3);
+            const tidalEl = document.getElementById('telTidal');
+            if (tidal < 0.02) { tidalEl.textContent = 'Baixa'; tidalEl.className = 'font-mono text-emerald-300 font-semibold'; }
+            else if (tidal < 0.12) { tidalEl.textContent = 'Moderada'; tidalEl.className = 'font-mono text-amber-300 font-semibold'; }
+            else if (tidal < 0.45) { tidalEl.textContent = 'Extrema!'; tidalEl.className = 'font-mono text-orange-400 font-semibold'; }
+            else { tidalEl.textContent = 'Espaguetificação!'; tidalEl.className = 'font-mono text-rose-400 font-semibold'; }
+
+            // Atualiza Aba Equações (Sonda)
+            document.getElementById('eqProbePosBadge').textContent = `r = ${p.r.toFixed(2)} R_s`;
+            document.getElementById('eqDilationVal').textContent = dtauDt < 0.001 ? '≈ 0.000' : dtauDt.toFixed(4);
+            document.getElementById('eqRedshiftVal').textContent = zGrav > 50 ? 'z → ∞' : `z = ${zGrav.toFixed(4)}`;
+            const vc = getLocalVcirc(p.r);
+            const ve = getLocalVesc(p.r);
+            document.getElementById('eqVelLocalVal').textContent = `v_circ = ${vc ? vc.toFixed(3) + 'c' : 'N/A'} • v_esc = ${ve.toFixed(3)}c`;
+
+            // Badge de Estado
+            const badge = document.getElementById('probeStatusBadge');
+            if (p.status === 'ready') {
+                badge.textContent = 'Pronta para Lançamento';
+                badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+            } else if (p.status === 'captured') {
+                badge.textContent = 'Capturada pelo Horizonte!';
+                badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40';
+            } else if (p.status === 'frozen') {
+                badge.textContent = 'Congelada no Horizonte (t → ∞)';
+                badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40';
+            } else if (p.status === 'escaped') {
+                badge.textContent = 'Escapou da Gravidade!';
+                badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40';
+            } else {
+                // Em voo
+                if (p.E >= 1.0) {
+                    badge.textContent = 'Trajetória de Escape';
+                    badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40';
+                } else if (Math.abs(p.L) < 0.15) {
+                    badge.textContent = 'Em Queda Livre';
+                    badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40';
+                } else if (p.orbitCount > 0.6) {
+                    badge.textContent = 'Precessão Relativística';
+                    badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                } else {
+                    badge.textContent = 'Em Órbita / Voo';
+                    badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+                }
+            }
+        }
+
+        // =========================================================================
+        // 3. ESTRELAS, DISCO DE ACREÇÃO E GEODÉSICAS NULAS (FÓTONS)
+        // =========================================================================
+        const stars = [];
+        const diskParticles = [];
+        const extraPhotons = [];
+
+        function initStars() {
+            stars.length = 0;
+            for (let i = 0; i < 340; i++) {
+                const hue = Math.random() < 0.7 ? 210 + Math.random() * 40 : 30 + Math.random() * 30;
+                stars.push({
+                    x: (Math.random() - 0.5) * 1.9,
+                    y: (Math.random() - 0.5) * 1.9,
+                    size: 0.6 + Math.random() * 1.5,
+                    alpha: 0.35 + Math.random() * 0.65,
+                    color: `hsl(${hue}, 70%, ${75 + Math.random() * 25}%)`,
+                    twinklePhase: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        function initDiskParticles() {
+            diskParticles.length = 0;
+            for (let i = 0; i < 820; i++) {
+                diskParticles.push({
+                    t: Math.pow(Math.random(), 1.6),
+                    angle: Math.random() * Math.PI * 2,
+                    size: 1.0 + Math.random() * 2.1,
+                    brightness: 0.5 + Math.random() * 0.5,
+                    verticalOffset: (Math.random() - 0.5) * 0.08
+                });
+            }
+        }
+
+        function tracePhotonGeodesic(x0, y0, vx0, vy0, maxSteps = 550) {
+            let x = x0, y = y0;
+            const vMag = Math.hypot(vx0, vy0) || 1;
+            let vx = vx0 / vMag, vy = vy0 / vMag;
+            const L = x * vy - y * vx;
+            const L2 = L * L;
+            const points = [{ x, y }];
+            let captured = false;
+
+            const accel = (px, py) => {
+                const r2 = px * px + py * py;
+                const r = Math.sqrt(r2);
+                const factor = -1.5 * L2 / (r2 * r2 * r);
+                return { ax: factor * px, ay: factor * py };
+            };
+
+            for (let i = 0; i < maxSteps; i++) {
+                const r = Math.hypot(x, y);
+                if (r <= 1.01) { captured = true; break; }
+                if (r > 18 && i > 20) break;
+                const dt = Math.max(0.03, Math.min(0.14, r * 0.04));
+
+                const a1 = accel(x, y);
+                const x2 = x + 0.5 * dt * vx, y2 = y + 0.5 * dt * vy;
+                const vx2 = vx + 0.5 * dt * a1.ax, vy2 = vy + 0.5 * dt * a1.ay;
+                const a2 = accel(x2, y2);
+
+                const x3 = x + 0.5 * dt * vx2, y3 = y + 0.5 * dt * vy2;
+                const vx3 = vx + 0.5 * dt * a2.ax, vy3 = vy + 0.5 * dt * a2.ay;
+                const a3 = accel(x3, y3);
+
+                const x4 = x + dt * vx3, y4 = y + dt * vy3;
+                const vx4 = vx + dt * a3.ax, vy4 = vy + dt * a3.ay;
+                const a4 = accel(x4, y4);
+
+                x += (dt / 6) * (vx + 2 * vx2 + 2 * vx3 + vx4);
+                y += (dt / 6) * (vy + 2 * vy2 + 2 * vy3 + vy4);
+                vx += (dt / 6) * (a1.ax + 2 * a2.ax + 2 * a3.ax + a4.ax);
+                vy += (dt / 6) * (a1.ay + 2 * a2.ay + 2 * a3.ay + a4.ay);
+                points.push({ x, y });
+            }
+            return { points, captured, b: Math.abs(L) };
+        }
+
+        function clearExtraPhotons() {
+            extraPhotons.length = 0;
+        }
+
+        // =========================================================================
+        // 4. RENDERIZAÇÃO DO CANVAS PRINCIPAL E GRÁFICO V_eff(r)
+        // =========================================================================
+
+        // Converte coordenadas polares (r, phi) no plano orbital para coordenadas de tela (x, y)
+        function polarToScreen(r, phi) {
+            return {
+                x: cx + Math.cos(phi) * r * pxPerRs,
+                y: cy + Math.sin(phi) * r * pxPerRs
+            };
+        }
+
+        function drawLensedStars(time) {
+            const thetaE = pxPerRs * 2.15;
+            const thetaE2 = thetaE * thetaE;
+            const shadowPx = pxPerRs * state.calc.bcrit_ratio;
+            const maxDim = Math.max(width, height);
+
+            for (let i = 0; i < stars.length; i++) {
+                const s = stars[i];
+                const sx = s.x * maxDim * 0.65;
+                const sy = s.y * maxDim * 0.65;
+                const beta = Math.hypot(sx, sy);
+                if (beta < 1) continue;
+
+                const twinkle = 0.8 + 0.2 * Math.sin(time * 2.5 + s.twinklePhase);
+                ctx.fillStyle = s.color;
+
+                const disc = Math.sqrt(beta * beta + 4 * thetaE2);
+                const thetaPlus = 0.5 * (beta + disc);
+                const thetaMinus = 0.5 * (beta - disc);
+                const ux = sx / beta, uy = sy / beta;
+
+                if (thetaPlus > shadowPx * 0.98) {
+                    const px = cx + ux * thetaPlus;
+                    const py = cy + uy * thetaPlus;
+                    if (px >= -10 && px <= width + 10 && py >= -10 && py <= height + 10) {
+                        const stretch = 1 + Math.min(4.5, thetaE2 / (beta * beta + 400));
+                        ctx.globalAlpha = s.alpha * twinkle;
+                        if (stretch > 1.35) {
+                            ctx.save();
+                            ctx.translate(px, py);
+                            ctx.rotate(Math.atan2(uy, ux) + Math.PI / 2);
+                            ctx.beginPath();
+                            ctx.ellipse(0, 0, s.size * stretch, s.size * 0.75, 0, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.restore();
+                        } else {
+                            ctx.beginPath();
+                            ctx.arc(px, py, s.size, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+                }
+
+                const absMinus = Math.abs(thetaMinus);
+                if (absMinus > shadowPx * 1.02 && beta < thetaE * 2.4) {
+                    const px2 = cx - ux * absMinus;
+                    const py2 = cy - uy * absMinus;
+                    const mag = Math.min(1, thetaE / (beta + thetaE));
+                    ctx.globalAlpha = s.alpha * twinkle * mag * 0.7;
+                    ctx.beginPath();
+                    ctx.arc(px2, py2, s.size * 0.85, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        function drawSpacetimeGrid() {
+            const spacing = 46;
+            const cols = Math.ceil(width / spacing) + 2;
+            const rows = Math.ceil(height / spacing) + 2;
+            const strength = pxPerRs * pxPerRs * 2.2;
+
+            ctx.strokeStyle = 'rgba(6, 182, 212, 0.15)';
+            ctx.lineWidth = 1;
+
+            const warp = (x, y) => {
+                const dx = x - cx, dy = y - cy;
+                const r = Math.hypot(dx, dy) + 1;
+                const pull = Math.min(r * 0.72, strength / (r + pxPerRs * 0.9));
+                return { x: x - (dx / r) * pull, y: y - (dy / r) * pull };
+            };
+
+            for (let j = -1; j <= rows; j++) {
+                ctx.beginPath();
+                for (let i = -1; i <= cols * 2; i++) {
+                    const p = warp(i * (spacing / 2), j * spacing);
+                    if (i === -1) ctx.moveTo(p.x, p.y);
+                    else ctx.lineTo(p.x, p.y);
+                }
+                ctx.stroke();
+            }
+            for (let i = -1; i <= cols; i++) {
+                ctx.beginPath();
+                for (let j = -1; j <= rows * 2; j++) {
+                    const p = warp(i * spacing, j * (spacing / 2));
+                    if (j === -1) ctx.moveTo(p.x, p.y);
+                    else ctx.lineTo(p.x, p.y);
+                }
+                ctx.stroke();
+            }
+        }
+
+        function getDiskColor(t, dopplerFactor, baseAlpha) {
+            const tempMult = state.diskTemp / 100;
+            let hue = 42 - t * 34;
+            let sat = 88 + t * 12;
+            let light = (76 - t * 42) * tempMult;
+
+            if (state.showDoppler) {
+                hue += dopplerFactor * 16;
+                light += dopplerFactor * 22;
+                baseAlpha *= Math.max(0.18, 1 + dopplerFactor * 0.75);
+            }
+
+            light = Math.max(12, Math.min(96, light));
+            const alpha = Math.max(0.05, Math.min(1, baseAlpha * tempMult));
+            return `hsla(${hue.toFixed(1)}, ${sat.toFixed(0)}%, ${light.toFixed(0)}%, ${alpha.toFixed(3)})`;
+        }
+
+        function drawBlackHoleAndDisk(dt) {
+            const incRad = (state.inclination * Math.PI) / 180;
+            const cosInc = Math.cos(incRad);
+            const sinInc = Math.sin(incRad);
+
+            const rIsco = state.calc.isco_ratio * pxPerRs;
+            const rOut = Math.max(rIsco + pxPerRs * 3.8, pxPerRs * 7.0);
+            const rShadow = state.calc.bcrit_ratio * pxPerRs;
+            const spinBoost = 1 + state.spin * 0.85;
+
+            const backLayer = [];
+            const frontLayer = [];
+
+            if (state.showDisk) {
+                for (let i = 0; i < diskParticles.length; i++) {
+                    const p = diskParticles[i];
+                    const r = rIsco + p.t * (rOut - rIsco);
+                    const rRs = r / pxPerRs;
+
+                    if (!state.paused) {
+                        const omega = (1.8 * spinBoost) / (Math.pow(rRs, 1.5) + 0.35 * state.spin);
+                        p.angle = (p.angle + omega * dt) % (Math.PI * 2);
+                    }
+
+                    const x3d = Math.cos(p.angle) * r;
+                    const z3d = Math.sin(p.angle) * r;
+                    const x2d = x3d;
+                    const y2d = z3d * cosInc + p.verticalOffset * pxPerRs;
+
+                    const vOrbital = Math.min(0.65, 0.85 / Math.sqrt(rRs));
+                    const doppler = Math.cos(p.angle) * sinInc * vOrbital * 1.45;
+
+                    if (z3d >= 0) {
+                        frontLayer.push({ x: cx + x2d, y: cy + y2d, t: p.t, doppler, size: p.size, br: p.brightness });
+                    } else {
+                        const lensStrength = sinInc * sinInc;
+                        const minArcR = rShadow * 1.03 + p.t * pxPerRs * 0.9;
+                        if (lensStrength > 0.08) {
+                            const yBentTop = -Math.sqrt(Math.max(0, minArcR * minArcR - x2d * x2d * 0.82)) * lensStrength + y2d * (1 - lensStrength);
+                            backLayer.push({ x: cx + x2d, y: cy + Math.min(y2d, yBentTop), t: p.t, doppler, size: p.size * 1.05, br: p.brightness * 0.95 });
+                            if (Math.abs(x2d) < rShadow * 1.65) {
+                                const yBentBot = Math.sqrt(Math.max(0, (rShadow * 1.01 + p.t * pxPerRs * 0.35) ** 2 - x2d * x2d * 0.9));
+                                backLayer.push({ x: cx + x2d * 0.95, y: cy + yBentBot * lensStrength, t: p.t, doppler: doppler * 0.8, size: p.size * 0.8, br: p.brightness * 0.45 });
+                            }
+                        } else {
+                            backLayer.push({ x: cx + x2d, y: cy + y2d, t: p.t, doppler, size: p.size, br: p.brightness });
+                        }
+                    }
+                }
+
+                // Brilho difuso do disco
+                const glowGrad = ctx.createRadialGradient(cx, cy, rShadow * 0.9, cx, cy, rOut * 1.15);
+                glowGrad.addColorStop(0, `rgba(255, 190, 90, ${0.20 * (state.diskTemp / 100)})`);
+                glowGrad.addColorStop(0.4, `rgba(234, 88, 12, ${0.09 * (state.diskTemp / 100)})`);
+                glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = glowGrad;
+                ctx.beginPath();
+                ctx.arc(cx, cy, rOut * 1.15, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                for (let i = 0; i < backLayer.length; i++) {
+                    const pt = backLayer[i];
+                    ctx.fillStyle = getDiskColor(pt.t, pt.doppler, pt.br * 0.62);
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            // Sombra do Buraco Negro e Anel de Fótons
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, rShadow, 0, Math.PI * 2);
+            ctx.fillStyle = '#000000';
+            ctx.shadowColor = 'rgba(251, 191, 36, 0.85)';
+            ctx.shadowBlur = 14;
+            ctx.fill();
+            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = 'rgba(254, 243, 199, 0.85)';
+            ctx.stroke();
+            ctx.restore();
+
+            if (state.showDisk) {
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                for (let i = 0; i < frontLayer.length; i++) {
+                    const pt = frontLayer[i];
+                    ctx.fillStyle = getDiskColor(pt.t, pt.doppler, pt.br * 0.75);
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, pt.size * 1.1, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+        }
+
+        function drawDidacticRings() {
+            const rings = [
+                { r: 1.0, label: 'R_s (Horizonte)', color: 'rgba(244, 63, 94, 0.85)', angle: Math.PI * 0.78 },
+                { r: 1.5, label: 'R_ph (Fótons)', color: 'rgba(6, 182, 212, 0.75)', angle: -Math.PI * 0.75 },
+                { r: state.calc.isco_ratio, label: `ISCO (${state.calc.isco_ratio.toFixed(2)} R_s)`, color: 'rgba(251, 146, 60, 0.8)', angle: Math.PI * 0.25 }
+            ];
+
+            ctx.save();
+            ctx.font = '500 10px "JetBrains Mono", monospace';
+            rings.forEach(ring => {
+                const radPx = ring.r * pxPerRs;
+                ctx.beginPath();
+                ctx.arc(cx, cy, radPx, 0, Math.PI * 2);
+                ctx.strokeStyle = ring.color;
+                ctx.lineWidth = 1;
+                ctx.setLineDash([4, 4]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                const lx = cx + Math.cos(ring.angle) * radPx;
+                const ly = cy + Math.sin(ring.angle) * radPx;
+                const tx = cx + Math.cos(ring.angle) * (radPx + 14);
+                const ty = cy + Math.sin(ring.angle) * (radPx + 14);
+
+                ctx.beginPath();
+                ctx.moveTo(lx, ly);
+                ctx.lineTo(tx, ty);
+                ctx.strokeStyle = ring.color;
+                ctx.stroke();
+
+                ctx.fillStyle = ring.color;
+                ctx.textAlign = Math.cos(ring.angle) >= 0 ? 'left' : 'right';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(ring.label, tx + (Math.cos(ring.angle) >= 0 ? 4 : -4), ty);
+            });
+            ctx.restore();
+        }
+
+        function drawPhotons(time) {
+            const startX = -Math.max(8, (cx / pxPerRs) * 0.95);
+            const mainTrace = tracePhotonGeodesic(startX, -state.impactB, 1, 0, 650);
+
+            const drawTrace = (trace, isMain) => {
+                if (trace.points.length < 2) return;
+                const bDiff = trace.b - state.calc.bcrit_ratio;
+                let color = '#22d3ee';
+                if (trace.captured) color = '#fb7185';
+                else if (Math.abs(bDiff) <= 0.05) color = '#fbbf24';
+
+                ctx.save();
+                ctx.beginPath();
+                for (let i = 0; i < trace.points.length; i++) {
+                    const sx = cx + trace.points[i].x * pxPerRs;
+                    const sy = cy + trace.points[i].y * pxPerRs;
+                    if (i === 0) ctx.moveTo(sx, sy);
+                    else ctx.lineTo(sx, sy);
+                }
+                ctx.strokeStyle = color;
+                ctx.lineWidth = isMain ? 2.2 : 1.4;
+                ctx.globalAlpha = isMain ? 0.95 : 0.65;
+                ctx.stroke();
+
+                const idx = Math.floor((time * 95) % trace.points.length);
+                const head = trace.points[idx];
+                ctx.beginPath();
+                ctx.arc(cx + head.x * pxPerRs, cy + head.y * pxPerRs, isMain ? 3.8 : 2.6, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.restore();
+            };
+
+            extraPhotons.forEach(tr => drawTrace(tr, false));
+            drawTrace(mainTrace, true);
+        }
+
+        /**
+         * Desenha a prévia da trajetória, o rastro orbital, a seta de mira vetorial e a sonda.
+         */
+        function drawProbeSystem() {
+            const p = state.probe;
+
+            // 1. Prévia preditiva pontilhada (quando pronta para lançar)
+            if (p.status === 'ready' && p.previewPoints.length > 1) {
+                ctx.save();
+                ctx.beginPath();
+                for (let i = 0; i < p.previewPoints.length; i++) {
+                    const pt = polarToScreen(p.previewPoints[i].r, p.previewPoints[i].phi);
+                    if (i === 0) ctx.moveTo(pt.x, pt.y);
+                    else ctx.lineTo(pt.x, pt.y);
+                }
+                let prevColor = 'rgba(52, 211, 153, 0.55)';
+                if (p.previewOutcome === 'capture') prevColor = 'rgba(251, 113, 133, 0.6)';
+                else if (p.previewOutcome === 'escape') prevColor = 'rgba(192, 132, 252, 0.6)';
+                ctx.strokeStyle = prevColor;
+                ctx.lineWidth = 1.8;
+                ctx.setLineDash([5, 5]);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 2. Rastro Orbital Luminoso (colorido por velocidade/redshift)
+            if (p.trail.length > 1) {
+                ctx.save();
+                ctx.lineCap = 'round';
+                for (let i = 1; i < p.trail.length; i++) {
+                    const pt0 = polarToScreen(p.trail[i - 1].r, p.trail[i - 1].phi);
+                    const pt1 = polarToScreen(p.trail[i].r, p.trail[i].phi);
+                    const alpha = (i / p.trail.length) * 0.9;
+                    const z = p.trail[i].z;
+                    // Verde/Ciano longe -> Âmbar/Vermelho perto do horizonte (Redshift)
+                    const hue = Math.max(0, 165 - Math.min(1, z / 1.5) * 165);
+                    ctx.strokeStyle = `hsla(${hue.toFixed(0)}, 90%, 60%, ${alpha.toFixed(2)})`;
+                    ctx.lineWidth = 2.4;
+                    ctx.beginPath();
+                    ctx.moveTo(pt0.x, pt0.y);
+                    ctx.lineTo(pt1.x, pt1.y);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            // Posição atual da sonda
+            const pos = polarToScreen(p.r, p.phi);
+
+            // 3. Seta Vetorial Interativa de Mira (antes de lançar)
+            if (p.status === 'ready') {
+                const arrowLen = Math.max(22, p.v0 * 115);
+                const worldAngle = p.phi + (p.launchAngleDeg * Math.PI) / 180;
+                const tipX = pos.x + Math.cos(worldAngle) * arrowLen;
+                const tipY = pos.y + Math.sin(worldAngle) * arrowLen;
+
+                ctx.save();
+                ctx.strokeStyle = '#22d3ee';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(pos.x, pos.y);
+                ctx.lineTo(tipX, tipY);
+                ctx.stroke();
+
+                // Ponta da seta arrastável
+                ctx.beginPath();
+                ctx.arc(tipX, tipY, 6, 0, Math.PI * 2);
+                ctx.fillStyle = '#22d3ee';
+                ctx.shadowColor = '#22d3ee';
+                ctx.shadowBlur = 10;
+                ctx.fill();
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = '#ecfeff';
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 4. Corpo da Sonda (com redshift visual e espaguetificação perto do horizonte)
+            if (p.status !== 'captured') {
+                const zGrav = p.r > 1.005 ? (1 / Math.sqrt(1 - 1 / p.r) - 1) : 10;
+                const redshiftT = Math.min(1, zGrav / 2.5);
+                const hue = 158 * (1 - redshiftT); // Verde (158) -> Vermelho (0)
+                const light = p.status === 'frozen' ? 35 : (55 - redshiftT * 18);
+
+                // Espaguetificação: alongamento radial quando r < 2.2 R_s
+                const stretch = p.r < 2.2 ? 1 + Math.min(3.5, Math.pow(2.2 - p.r, 2) * 1.4) : 1;
+
+                ctx.save();
+                ctx.translate(pos.x, pos.y);
+                ctx.rotate(p.phi);
+
+                // Pulso sincronizado com tempo próprio τ
+                const pulse = 0.5 + 0.5 * Math.sin(p.tau * 5);
+                ctx.beginPath();
+                ctx.arc(0, 0, 9 + pulse * 5, 0, Math.PI * 2);
+                ctx.strokeStyle = `hsla(${hue}, 85%, 60%, ${(0.55 - pulse * 0.4).toFixed(2)})`;
+                ctx.lineWidth = 1.4;
+                ctx.stroke();
+
+                // Corpo elíptico (espaguetificado se próximo)
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 5.5 * stretch, 5.5 / Math.sqrt(stretch), 0, 0, Math.PI * 2);
+                ctx.fillStyle = `hsl(${hue}, 85%, ${light}%)`;
+                ctx.shadowColor = `hsl(${hue}, 90%, 55%)`;
+                ctx.shadowBlur = 10;
+                ctx.fill();
+                ctx.lineWidth = 1.4;
+                ctx.strokeStyle = '#ffffff';
+                ctx.stroke();
+                ctx.restore();
+
+                // Rótulo flutuante
+                ctx.save();
+                ctx.font = '600 10px "JetBrains Mono", monospace';
+                ctx.fillStyle = `hsl(${hue}, 85%, 75%)`;
+                ctx.fillText(`Sonda (${p.r.toFixed(2)} R_s)`, pos.x + 12, pos.y - 6);
+                ctx.restore();
+            }
+        }
+
+        /**
+         * Desenha o gráfico em tempo real do Potencial Efetivo Relativístico V_eff(r).
+         * V_eff(r) = -1/(2r) + L²/(2r²) - L²/(2r³)
+         * Nível de energia da sonda: E_eff = (E² - 1) / 2
+         */
+        function drawVeffChart() {
+            const w = veffCanvas.width;
+            const h = veffCanvas.height;
+            veffCtx.clearRect(0, 0, w, h);
+
+            const p = state.probe;
+            const L2 = p.L * p.L;
+            const E_eff = (p.E * p.E - 1) / 2;
+
+            const rMin = 1.0, rMax = 12.0;
+            const vMin = -0.35, vMax = 0.25;
+
+            const toX = (r) => 22 + ((r - rMin) / (rMax - rMin)) * (w - 30);
+            const toY = (v) => h - 18 - ((v - vMin) / (vMax - vMin)) * (h - 28);
+
+            // Eixo zero (V = 0)
+            const y0 = toY(0);
+            veffCtx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+            veffCtx.lineWidth = 1;
+            veffCtx.beginPath();
+            veffCtx.moveTo(22, y0);
+            veffCtx.lineTo(w - 8, y0);
+            veffCtx.stroke();
+
+            // Curva V_eff(r)
+            veffCtx.strokeStyle = '#22d3ee';
+            veffCtx.lineWidth = 2;
+            veffCtx.beginPath();
+            let started = false;
+            for (let i = 0; i <= 120; i++) {
+                const r = rMin + (i / 120) * (rMax - rMin);
+                const v = -0.5 / r + L2 / (2 * r * r) - L2 / (2 * r * r * r);
+                const x = toX(r);
+                const y = Math.max(6, Math.min(h - 14, toY(v)));
+                if (!started) { veffCtx.moveTo(x, y); started = true; }
+                else veffCtx.lineTo(x, y);
+            }
+            veffCtx.stroke();
+
+            // Linha horizontal da Energia da Sonda (E_eff)
+            const yE = Math.max(8, Math.min(h - 16, toY(E_eff)));
+            veffCtx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+            veffCtx.setLineDash([4, 3]);
+            veffCtx.lineWidth = 1.5;
+            veffCtx.beginPath();
+            veffCtx.moveTo(22, yE);
+            veffCtx.lineTo(w - 8, yE);
+            veffCtx.stroke();
+            veffCtx.setLineDash([]);
+
+            // Ponto da posição atual da sonda
+            if (p.r >= rMin && p.r <= rMax) {
+                const px = toX(p.r);
+                veffCtx.beginPath();
+                veffCtx.arc(px, yE, 4.5, 0, Math.PI * 2);
+                veffCtx.fillStyle = '#10b981';
+                veffCtx.fill();
+                veffCtx.strokeStyle = '#ffffff';
+                veffCtx.lineWidth = 1.2;
+                veffCtx.stroke();
+            }
+
+            // Rótulos dos eixos
+            veffCtx.fillStyle = '#94a3b8';
+            veffCtx.font = '9px "JetBrains Mono", monospace';
+            veffCtx.fillText('1 R_s', 22, h - 4);
+            veffCtx.fillText('12 R_s', w - 38, h - 4);
+            veffCtx.fillText('0', 8, y0 + 3);
+        }
+
+        function drawAnalogClock(cCtx, seconds, accentColor) {
+            const w = 64, h = 64, r = 26;
+            cCtx.clearRect(0, 0, w, h);
+
+            cCtx.beginPath();
+            cCtx.arc(w / 2, h / 2, r, 0, Math.PI * 2);
+            cCtx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+            cCtx.lineWidth = 2;
+            cCtx.stroke();
+
+            for (let i = 0; i < 12; i++) {
+                const ang = (i * Math.PI) / 6;
+                cCtx.beginPath();
+                cCtx.moveTo(w / 2 + Math.cos(ang) * (r - 4), h / 2 + Math.sin(ang) * (r - 4));
+                cCtx.lineTo(w / 2 + Math.cos(ang) * (r - 1), h / 2 + Math.sin(ang) * (r - 1));
+                cCtx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+                cCtx.lineWidth = 1.2;
+                cCtx.stroke();
+            }
+
+            const angle = ((seconds % 10) / 10) * Math.PI * 2 - Math.PI / 2;
+            cCtx.beginPath();
+            cCtx.moveTo(w / 2, h / 2);
+            cCtx.lineTo(w / 2 + Math.cos(angle) * (r - 6), h / 2 + Math.sin(angle) * (r - 6));
+            cCtx.strokeStyle = accentColor;
+            cCtx.lineWidth = 2.5;
+            cCtx.lineCap = 'round';
+            cCtx.stroke();
+
+            cCtx.beginPath();
+            cCtx.arc(w / 2, h / 2, 2.5, 0, Math.PI * 2);
+            cCtx.fillStyle = accentColor;
+            cCtx.fill();
+        }
+
+        // =========================================================================
+        // 5. LOOP PRINCIPAL DE ANIMAÇÃO (60 FPS)
+        // =========================================================================
+        function animate(now) {
+            const dt = Math.min(0.05, (now - state.lastFrameTime) / 1000);
+            state.lastFrameTime = now;
+
+            stepProbePhysics(dt);
+
+            ctx.fillStyle = '#04060d';
+            ctx.fillRect(0, 0, width, height);
+
+            if (state.showStars) drawLensedStars(now / 1000);
+            if (state.showGrid) drawSpacetimeGrid();
+            drawBlackHoleAndDisk(dt);
+            if (state.showRings) drawDidacticRings();
+            if (state.showPhotons) drawPhotons(now / 1000);
+            drawProbeSystem();
+
+            // Atualiza telemetria, gráfico V_eff e relógios
+            updateLiveTelemetry();
+            drawVeffChart();
+            drawAnalogClock(clockFarCtx, state.probe.tCoord, '#e2e8f0');
+            drawAnalogClock(clockProbeCtx, state.probe.tau, '#34d399');
+            document.getElementById('clockFarText').textContent = `${state.probe.tCoord.toFixed(1)} s`;
+            document.getElementById('clockProbeText').textContent = `${state.probe.tau.toFixed(1)} s`;
+
+            requestAnimationFrame(animate);
+        }
+
+        // =========================================================================
+        // 6. INTERAÇÕES DE MOUSE / TOQUE E CONTROLES DA SONDA
+        // =========================================================================
+        let isDragging = false;
+        let dragMode = 'camera'; // 'camera', 'probe', 'arrow'
+        let lastPointerY = 0;
+        let pointerDownPos = { x: 0, y: 0 };
+
+        function getPointerPos(e) {
+            if (e.touches && e.touches.length > 0) {
+                return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            }
+            return { x: e.clientX, y: e.clientY };
+        }
+
+        function handlePointerDown(e) {
+            const pos = getPointerPos(e);
+            pointerDownPos = pos;
+            isDragging = true;
+            lastPointerY = pos.y;
+
+            const p = state.probe;
+            const probePos = polarToScreen(p.r, p.phi);
+
+            // 1. Verifica se clicou na ponta da seta vetorial (para mirar v0 e ângulo)
+            if (p.status === 'ready') {
+                const arrowLen = Math.max(22, p.v0 * 115);
+                const worldAngle = p.phi + (p.launchAngleDeg * Math.PI) / 180;
+                const tipX = probePos.x + Math.cos(worldAngle) * arrowLen;
+                const tipY = probePos.y + Math.sin(worldAngle) * arrowLen;
+                if (Math.hypot(pos.x - tipX, pos.y - tipY) < 22) {
+                    dragMode = 'arrow';
+                    return;
+                }
+            }
+
+            // 2. Verifica se clicou no corpo da Sonda (para reposicionar r0 e phi0)
+            if (Math.hypot(pos.x - probePos.x, pos.y - probePos.y) < 24) {
+                dragMode = 'probe';
+                if (p.status !== 'ready') resetProbe();
+                return;
+            }
+
+            dragMode = 'camera';
+        }
+
+        function handlePointerMove(e) {
+            if (!isDragging) return;
+            const pos = getPointerPos(e);
+            const p = state.probe;
+
+            if (dragMode === 'arrow') {
+                const probePos = polarToScreen(p.r, p.phi);
+                const dx = pos.x - probePos.x;
+                const dy = pos.y - probePos.y;
+                const dist = Math.hypot(dx, dy);
+                p.v0 = Math.min(0.95, Math.max(0, dist / 115));
+
+                let relAngle = (Math.atan2(dy, dx) - p.phi) * (180 / Math.PI);
+                relAngle = ((relAngle % 360) + 360) % 360;
+                p.launchAngleDeg = Math.round(relAngle);
+
+                document.getElementById('sliderProbeV0').value = p.v0.toFixed(3);
+                document.getElementById('sliderProbeAngle').value = p.launchAngleDeg;
+                computeProbePreview();
+                updateUIValues();
+            } else if (dragMode === 'probe') {
+                const dx = pos.x - cx;
+                const dy = pos.y - cy;
+                p.r0 = Math.max(1.20, Math.min(12.0, Math.hypot(dx, dy) / pxPerRs));
+                p.phi0 = Math.atan2(dy, dx);
+                document.getElementById('sliderProbeR0').value = p.r0.toFixed(2);
+                computeProbePreview();
+                updateUIValues();
+            } else {
+                const dy = pos.y - lastPointerY;
+                lastPointerY = pos.y;
+                state.inclination = Math.max(0, Math.min(85, Math.round(state.inclination + dy * 0.35)));
+                document.getElementById('sliderInclination').value = state.inclination;
+                updateCameraViewButtons();
+                updateUIValues();
+            }
+        }
+
+        function handlePointerUp(e) {
+            if (!isDragging) return;
+            isDragging = false;
+
+            if (state.showPhotons && dragMode === 'camera') {
+                const pos = e.changedTouches ? { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY } : { x: e.clientX, y: e.clientY };
+                if (Math.hypot(pos.x - pointerDownPos.x, pos.y - pointerDownPos.y) < 6) {
+                    const startX = -Math.max(8, (cx / pxPerRs) * 0.95);
+                    const yRs = (pos.y - cy) / pxPerRs;
+                    extraPhotons.push(tracePhotonGeodesic(startX, yRs, 1, 0, 600));
+                    if (extraPhotons.length > 14) extraPhotons.shift();
+                }
+            }
+        }
+
+        canvas.addEventListener('mousedown', handlePointerDown);
+        window.addEventListener('mousemove', handlePointerMove);
+        window.addEventListener('mouseup', handlePointerUp);
+        canvas.addEventListener('touchstart', handlePointerDown, { passive: true });
+        window.addEventListener('touchmove', handlePointerMove, { passive: true });
+        window.addEventListener('touchend', handlePointerUp);
+
+        // =========================================================================
+        // 7. AÇÕES DA SONDA, PRESETS E UI
+        // =========================================================================
+        function launchProbe() {
+            const p = state.probe;
+            if (p.status !== 'ready') {
+                resetProbe();
+            }
+            computeProbeInitialConstants();
+            p.trail = [{ r: p.r, phi: p.phi, v: p.vLocal, z: 1 / Math.sqrt(1 - 1 / p.r) - 1 }];
+            p.status = 'flying';
+            state.paused = false;
+            document.getElementById('pauseIcon').textContent = '⏸';
+            document.getElementById('pauseText').textContent = 'Pausar';
+            document.getElementById('btnLaunchText').textContent = 'Relançar Sonda';
+        }
+
+        function resetProbe() {
+            const p = state.probe;
+            p.status = 'ready';
+            p.tau = 0;
+            p.tCoord = 0;
+            p.trail = [];
+            computeProbePreview();
+            document.getElementById('btnLaunchText').textContent = 'Lançar Sonda';
+            updateUIValues();
+        }
+
+        function clearProbeTrail() {
+            state.probe.trail = [];
+        }
+
+        function setTimeFrame(frame) {
+            state.probe.timeFrame = frame;
+            const btnP = document.getElementById('btnFrameProper');
+            const btnD = document.getElementById('btnFrameDistant');
+            const desc = document.getElementById('frameDescText');
+
+            if (frame === 'proper') {
+                btnP.className = 'py-1.5 px-2 text-[11px] font-medium rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition';
+                btnD.className = 'py-1.5 px-2 text-[11px] font-medium rounded-lg bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200 transition';
+                desc.textContent = 'Na visão da sonda (τ), ela acelera e atravessa o Horizonte de Eventos.';
+            } else {
+                btnD.className = 'py-1.5 px-2 text-[11px] font-medium rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition';
+                btnP.className = 'py-1.5 px-2 text-[11px] font-medium rounded-lg bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200 transition';
+                desc.textContent = 'Na visão distante (t), a sonda sofre redshift extremo e congela no horizonte!';
+            }
+        }
+
+        function applyLaunchPreset(type) {
+            const p = state.probe;
+            resetProbe();
+
+            if (type === 'freefall') {
+                p.r0 = 6.0; p.v0 = 0.0; p.launchAngleDeg = 180;
+            } else if (type === 'circular') {
+                p.r0 = Math.max(3.5, Math.min(8.0, p.r0));
+                p.v0 = Number(getLocalVcirc(p.r0).toFixed(3));
+                p.launchAngleDeg = 90;
+            } else if (type === 'rosette') {
+                p.r0 = 5.8; p.v0 = 0.36; p.launchAngleDeg = 90;
+            } else if (type === 'slingshot') {
+                p.r0 = 8.5; p.v0 = 0.56; p.launchAngleDeg = 148;
+            } else if (type === 'escape') {
+                p.r0 = 5.0;
+                p.v0 = Math.min(0.95, Number((getLocalVesc(p.r0) * 1.08).toFixed(3)));
+                p.launchAngleDeg = 60;
+            }
+
+            document.getElementById('sliderProbeR0').value = p.r0;
+            document.getElementById('sliderProbeV0').value = p.v0;
+            document.getElementById('sliderProbeAngle').value = p.launchAngleDeg;
+            computeProbePreview();
+            updateUIValues();
+        }
+
+        function setCameraView(mode) {
+            if (mode === '2d') {
+                if (state.inclination > 0) state.saved3DInclination = state.inclination;
+                state.inclination = 0;
+            } else {
+                state.inclination = state.saved3DInclination > 10 ? state.saved3DInclination : 78;
+            }
+            document.getElementById('sliderInclination').value = state.inclination;
+            updateCameraViewButtons();
+            updateUIValues();
+        }
+
+        function updateCameraViewButtons() {
+            const b3 = document.getElementById('btnView3D');
+            const b2 = document.getElementById('btnView2D');
+            if (state.inclination <= 5) {
+                b2.className = 'px-2.5 py-1.5 text-xs font-medium rounded-lg transition bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+                b3.className = 'px-2.5 py-1.5 text-xs font-medium rounded-lg transition text-slate-300 hover:bg-slate-800 hover:text-white';
+            } else {
+                b3.className = 'px-2.5 py-1.5 text-xs font-medium rounded-lg transition bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                b2.className = 'px-2.5 py-1.5 text-xs font-medium rounded-lg transition text-slate-300 hover:bg-slate-800 hover:text-white';
+            }
+        }
+
+        function togglePause() {
+            state.paused = !state.paused;
+            document.getElementById('pauseIcon').textContent = state.paused ? '▶' : '⏸';
+            document.getElementById('pauseText').textContent = state.paused ? 'Retomar' : 'Pausar';
+        }
+
+        function togglePanel() {
+            document.getElementById('sidePanel').classList.toggle('collapsed');
+            resizeCanvas();
+        }
+
+        function switchTab(tabName) {
+            ['probe', 'params', 'equations', 'concepts'].forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                const content = document.getElementById(`content-${t}`);
+                if (t === tabName) {
+                    const activeStyle = t === 'probe'
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/30';
+                    btn.className = `tab-btn py-1.5 text-xs font-medium rounded-lg transition ${activeStyle}`;
+                    content.classList.remove('hidden');
+                } else {
+                    btn.className = 'tab-btn py-1.5 text-xs font-medium rounded-lg transition text-slate-400 hover:text-slate-200';
+                    content.classList.add('hidden');
+                }
+            });
+        }
+
+        function applyPreset(name) {
+            document.querySelectorAll('.preset-btn').forEach(b => {
+                b.className = 'preset-btn px-2.5 py-1.5 text-xs font-medium rounded-lg transition bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800';
+            });
+            const btn = document.getElementById(`preset-${name}`);
+            if (btn) btn.className = 'preset-btn px-2.5 py-1.5 text-xs font-medium rounded-lg transition bg-amber-500/20 text-amber-300 border border-amber-500/40';
+
+            if (name === 'stellar') { state.logMass = 1.0; state.spin = 0.25; }
+            else if (name === 'sgrA') { state.logMass = Math.log10(4.3e6); state.spin = 0.50; }
+            else if (name === 'm87') { state.logMass = Math.log10(6.5e9); state.spin = 0.90; }
+            else if (name === 'ton618') { state.logMass = Math.log10(6.6e10); state.spin = 0.95; }
+
+            document.getElementById('sliderMass').value = state.logMass;
+            document.getElementById('sliderSpin').value = state.spin;
+            updatePhysics();
+        }
+
+        // Eventos dos Sliders e Checkboxes
+        document.getElementById('sliderProbeR0').addEventListener('input', e => {
+            if (state.probe.status !== 'ready') resetProbe();
+            state.probe.r0 = parseFloat(e.target.value);
+            computeProbePreview();
+            updateUIValues();
+        });
+        document.getElementById('sliderProbeV0').addEventListener('input', e => {
+            if (state.probe.status !== 'ready') resetProbe();
+            state.probe.v0 = parseFloat(e.target.value);
+            computeProbePreview();
+            updateUIValues();
+        });
+        document.getElementById('sliderProbeAngle').addEventListener('input', e => {
+            if (state.probe.status !== 'ready') resetProbe();
+            state.probe.launchAngleDeg = parseInt(e.target.value, 10);
+            computeProbePreview();
+            updateUIValues();
+        });
+        document.getElementById('sliderSimSpeed').addEventListener('input', e => {
+            state.simSpeed = parseFloat(e.target.value);
+            updateUIValues();
+        });
+
+        document.getElementById('sliderMass').addEventListener('input', e => {
+            state.logMass = parseFloat(e.target.value);
+            updatePhysics();
+        });
+        document.getElementById('sliderSpin').addEventListener('input', e => {
+            state.spin = parseFloat(e.target.value);
+            updatePhysics();
+        });
+        document.getElementById('sliderInclination').addEventListener('input', e => {
+            state.inclination = parseInt(e.target.value, 10);
+            updateCameraViewButtons();
+            updateUIValues();
+        });
+        document.getElementById('sliderDiskTemp').addEventListener('input', e => {
+            state.diskTemp = parseInt(e.target.value, 10);
+            updateUIValues();
+        });
+        document.getElementById('sliderImpactB').addEventListener('input', e => {
+            state.impactB = parseFloat(e.target.value);
+            updateUIValues();
+        });
+
+        document.getElementById('chkDisk').addEventListener('change', e => state.showDisk = e.target.checked);
+        document.getElementById('chkStars').addEventListener('change', e => state.showStars = e.target.checked);
+        document.getElementById('chkDoppler').addEventListener('change', e => state.showDoppler = e.target.checked);
+        document.getElementById('chkRings').addEventListener('change', e => state.showRings = e.target.checked);
+        document.getElementById('chkGrid').addEventListener('change', e => state.showGrid = e.target.checked);
+        document.getElementById('chkPhotons').addEventListener('change', e => {
+            state.showPhotons = e.target.checked;
+            const grp = document.getElementById('photonControlsGroup');
+            const hud = document.getElementById('photonStatusHud');
+            if (state.showPhotons) {
+                grp.classList.remove('opacity-50', 'pointer-events-none');
+                hud.classList.remove('hidden');
+            } else {
+                grp.classList.add('opacity-50', 'pointer-events-none');
+                hud.classList.add('hidden');
+            }
+            updateUIValues();
+        });
+
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const panelOpen = !document.getElementById('sidePanel').classList.contains('collapsed');
+            cx = (width >= 768 && panelOpen) ? (width - 410) / 2 : width / 2;
+            cy = height / 2;
+            updatePhysics();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        window.onload = function () {
+            initStars();
+            initDiskParticles();
+            computeProbePreview();
+            resizeCanvas();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
